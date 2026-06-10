@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Graph Hierarchy Explorer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0b0e14;
+      --surface:   #13171f;
+      --panel:     #1a1f2b;
+      --border:    #252c3a;
+      --accent:    #4f8ef7;
+      --accent2:   #a78bfa;
+      --success:   #34d399;
+      --warn:      #fbbf24;
+      --danger:    #f87171;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --mono:      'JetBrains Mono', monospace;
+      --sans:      'Space Grotesk', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* ─── HEADER ─── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 20px 40px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: var(--surface);
+    }
+    .logo {
+      width: 36px; height: 36px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: grid; place-items: center;
+      font-size: 18px;
+    }
+    header h1 { font-size: 1.1rem; font-weight: 600; letter-spacing: -0.01em; }
+    header span { font-size: 0.78rem; color: var(--muted); margin-left: 4px; }
+
+    /* ─── LAYOUT ─── */
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 40px 40px 80px;
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 32px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; padding: 24px 16px; }
+      header { padding: 16px; }
+    }
+
+    /* ─── INPUT PANEL ─── */
+    .input-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      position: sticky;
+      top: 24px;
+    }
+    .input-panel h2 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+    textarea {
+      width: 100%;
+      height: 240px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      padding: 14px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+      line-height: 1.7;
+    }
+    textarea:focus { border-color: var(--accent); }
+    textarea::placeholder { color: var(--muted); }
+
+    .hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin: 10px 0 20px;
+      line-height: 1.5;
+    }
+    .hint code {
+      font-family: var(--mono);
+      background: var(--panel);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--accent);
+    }
+
+    button {
+      width: 100%;
+      padding: 13px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-family: var(--sans);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    button:hover { opacity: 0.88; }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .load-demo {
+      margin-top: 10px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.82rem;
+      padding: 9px;
+    }
+    .load-demo:hover { border-color: var(--accent); color: var(--text); opacity: 1; }
+
+    /* ─── ERROR ─── */
+    .error-box {
+      display: none;
+      background: rgba(248,113,113,0.08);
+      border: 1px solid var(--danger);
+      border-radius: 10px;
+      padding: 14px 16px;
+      color: var(--danger);
+      font-size: 0.85rem;
+      margin-top: 16px;
+    }
+
+    /* ─── RESULTS ─── */
+    .results-panel { display: flex; flex-direction: column; gap: 20px; }
+    .results-panel:empty::before {
+      content: "Submit edges to explore the graph hierarchy.";
+      display: block;
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 60px 0;
+      text-align: center;
+    }
+
+    /* ─── SUMMARY CARDS ─── */
+    .summary-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 600px) { .summary-row { grid-template-columns: 1fr; } }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .stat-card .label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .stat-card .value {
+      font-size: 2rem;
+      font-weight: 700;
+      font-family: var(--mono);
+      color: var(--accent);
+    }
+    .stat-card.trees .value { color: var(--success); }
+    .stat-card.cycles .value { color: var(--warn); }
+    .stat-card.largest .value { color: var(--accent2); }
+
+    /* ─── SECTION TITLE ─── */
+    .section-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ─── HIERARCHY CARDS ─── */
+    .hier-grid { display: flex; flex-direction: column; gap: 12px; }
+    .hier-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+    .hier-card:hover { border-color: var(--accent); }
+    .hier-card.cycle { border-left: 3px solid var(--warn); }
+    .hier-card.tree { border-left: 3px solid var(--success); }
+
+    .hier-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      cursor: pointer;
+      user-select: none;
+      gap: 12px;
+    }
+    .hier-header:hover { background: var(--panel); }
+    .root-badge {
+      font-family: var(--mono);
+      font-size: 1rem;
+      font-weight: 600;
+      width: 34px; height: 34px;
+      border-radius: 8px;
+      display: grid; place-items: center;
+      flex-shrink: 0;
+    }
+    .tree .root-badge { background: rgba(52,211,153,0.12); color: var(--success); }
+    .cycle .root-badge { background: rgba(251,191,36,0.12); color: var(--warn); }
+
+    .hier-meta { flex: 1; }
+    .hier-meta .root-label { font-weight: 600; font-size: 0.95rem; }
+    .hier-meta .tags { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+    .tag {
+      font-size: 0.68rem;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-family: var(--mono);
+      font-weight: 600;
+    }
+    .tag.cycle-tag { background: rgba(251,191,36,0.12); color: var(--warn); }
+    .tag.depth-tag { background: rgba(79,142,247,0.12); color: var(--accent); }
+
+    .chevron { color: var(--muted); transition: transform 0.2s; font-size: 0.8rem; }
+    .hier-card.open .chevron { transform: rotate(180deg); }
+
+    .hier-body { display: none; padding: 0 18px 18px; }
+    .hier-card.open .hier-body { display: block; }
+
+    /* Tree visualization */
+    .tree-viz {
+      background: var(--panel);
+      border-radius: 8px;
+      padding: 16px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--text);
+      overflow-x: auto;
+      line-height: 1.9;
+    }
+    .tree-node { color: var(--accent); font-weight: 600; }
+    .tree-connector { color: var(--muted); }
+    .cycle-msg {
+      color: var(--warn);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      padding: 12px;
+      background: rgba(251,191,36,0.05);
+      border-radius: 8px;
+      border: 1px dashed rgba(251,191,36,0.2);
+    }
+
+    /* ─── LISTS (invalid / duplicates) ─── */
+    .pill-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 4px 12px;
+      border-radius: 20px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+    .pill.invalid { border-color: rgba(248,113,113,0.3); color: var(--danger); }
+    .pill.dup { border-color: rgba(251,191,36,0.3); color: var(--warn); }
+    .empty-note { font-size: 0.8rem; color: var(--muted); font-style: italic; }
+
+    /* ─── META INFO ─── */
+    .meta-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .meta-item .ml { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .meta-item .mv { font-family: var(--mono); font-size: 0.85rem; margin-top: 2px; color: var(--accent2); }
+
+    /* ─── SPINNER ─── */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.2);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⬡</div>
+  <div>
+    <h1>Graph Hierarchy Explorer <span>SIT Challenge</span></h1>
+  </div>
+</header>
+
+<main>
+  <!-- ── Input ── -->
+  <aside class="input-panel">
+    <h2>Edge Input</h2>
+    <textarea id="edgesInput" placeholder='A->B&#10;A->C&#10;B->D&#10;X->Y&#10;Y->Z&#10;Z->X&#10;hello&#10;1->2'></textarea>
+    <p class="hint">
+      One edge per line or comma-separated. Format: <code>X->Y</code> where X and Y are single uppercase letters.
+    </p>
+    <button id="submitBtn" onclick="submitGraph()">
+      <span id="btnIcon">⟶</span>
+      <span id="btnText">Analyse Graph</span>
+    </button>
+    <button class="load-demo" onclick="loadDemo()">Load example input</button>
+    <div class="error-box" id="errorBox"></div>
+  </aside>
+
+  <!-- ── Results ── -->
+  <section class="results-panel" id="results"></section>
+</main>
+
+<script>
+  const DEMO = `A->B
+A->C
+B->D
+C->E
+E->F
+X->Y
+Y->Z
+Z->X
+P->Q
+Q->R
+G->H
+G->H
+G->I
+hello
+1->2
+A->`;
+
+  function loadDemo() {
+    document.getElementById("edgesInput").value = DEMO;
+  }
+
+  function parseInput(raw) {
+    return raw
+      .split(/[\n,]+/)
+      .map(s => s.trim())
+      .filter(s => s.length > 0);
+  }
+
+  async function submitGraph() {
+    const btn = document.getElementById("submitBtn");
+    const icon = document.getElementById("btnIcon");
+    const label = document.getElementById("btnText");
+    const errorBox = document.getElementById("errorBox");
+    const results = document.getElementById("results");
+
+    const raw = document.getElementById("edgesInput").value;
+    const edges = parseInput(raw);
+
+    errorBox.style.display = "none";
+    results.innerHTML = "";
+    btn.disabled = true;
+    icon.innerHTML = '<div class="spinner"></div>';
+    label.textContent = "Processing…";
+
+    try {
+      const res = await fetch("/api/graph", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ edges }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || `HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      render(data);
+    } catch (e) {
+      errorBox.textContent = "⚠ " + e.message;
+      errorBox.style.display = "block";
+    } finally {
+      btn.disabled = false;
+      icon.textContent = "⟶";
+      label.textContent = "Analyse Graph";
+    }
+  }
+
+  function render(d) {
+    const results = document.getElementById("results");
+
+    // Summary cards
+    const summaryHTML = `
+      <div class="summary-row">
+        <div class="stat-card trees">
+          <div class="label">Valid Trees</div>
+          <div class="value">${d.summary.total_trees}</div>
+        </div>
+        <div class="stat-card cycles">
+          <div class="label">Cyclic Groups</div>
+          <div class="value">${d.summary.total_cycles}</div>
+        </div>
+        <div class="stat-card largest">
+          <div class="label">Largest Tree Root</div>
+          <div class="value">${d.summary.largest_tree_root || "—"}</div>
+        </div>
+      </div>
+    `;
+
+    // Meta info
+    const metaHTML = `
+      <div class="meta-card">
+        <div class="meta-item"><div class="ml">User ID</div><div class="mv">${d.user_id}</div></div>
+        <div class="meta-item"><div class="ml">Email</div><div class="mv">${d.email_id}</div></div>
+        <div class="meta-item"><div class="ml">Enrollment</div><div class="mv">${d.enrollment_number}</div></div>
+      </div>
+    `;
+
+    // Hierarchies
+    const hierItems = d.hierarchies.map((h, i) => {
+      const isCycle = !!h.has_cycle;
+      const tags = isCycle
+        ? `<span class="tag cycle-tag">⟳ cycle</span>`
+        : `<span class="tag depth-tag">depth ${h.depth}</span>`;
+
+      const body = isCycle
+        ? `<div class="cycle-msg">⟳ Cycle detected — no tree structure available.</div>`
+        : `<div class="tree-viz">${renderTreeLines(h.tree)}</div>`;
+
+      return `
+        <div class="hier-card ${isCycle ? "cycle" : "tree"}" id="hc${i}">
+          <div class="hier-header" onclick="toggleCard(${i})">
+            <div class="root-badge">${h.root}</div>
+            <div class="hier-meta">
+              <div class="root-label">Root: ${h.root}</div>
+              <div class="tags">${tags}</div>
+            </div>
+            <span class="chevron">▼</span>
+          </div>
+          <div class="hier-body">${body}</div>
+        </div>
+      `;
+    }).join("");
+
+    // Invalid + Duplicates
+    const invalids = d.invalid_entries.length
+      ? d.invalid_entries.map(e => `<span class="pill invalid">${escHtml(e) || "(empty)"}</span>`).join("")
+      : `<span class="empty-note">None</span>`;
+
+    const dups = d.duplicate_edges.length
+      ? d.duplicate_edges.map(e => `<span class="pill dup">${escHtml(e)}</span>`).join("")
+      : `<span class="empty-note">None</span>`;
+
+    results.innerHTML = `
+      ${summaryHTML}
+      ${metaHTML}
+      <div class="section-title">Hierarchies (${d.hierarchies.length})</div>
+      <div class="hier-grid">${hierItems}</div>
+      <div class="section-title">Invalid Entries</div>
+      <div class="pill-list">${invalids}</div>
+      <div class="section-title">Duplicate Edges</div>
+      <div class="pill-list">${dups}</div>
+    `;
+
+    // Auto-open first card
+    if (d.hierarchies.length) toggleCard(0);
+  }
+
+  function toggleCard(i) {
+    const card = document.getElementById("hc" + i);
+    card.classList.toggle("open");
+  }
+
+  function renderTreeLines(treeObj) {
+    if (!treeObj || Object.keys(treeObj).length === 0) return "";
+    const lines = [];
+    function walk(obj, prefix, isLast) {
+      const keys = Object.keys(obj);
+      keys.forEach((k, idx) => {
+        const last = idx === keys.length - 1;
+        const connector = isLast === null ? "" : (last ? "└── " : "├── ");
+        const childPrefix = isLast === null ? "" : (last ? "    " : "│   ");
+        lines.push(
+          `<span class="tree-connector">${escHtml(prefix + connector)}</span><span class="tree-node">${k}</span>`
+        );
+        walk(obj[k], prefix + childPrefix, last);
+      });
+    }
+    walk(treeObj, "", null);
+    return lines.join("\n");
+  }
+
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  // Allow Ctrl+Enter to submit
+  document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("edgesInput").addEventListener("keydown", e => {
+      if (e.ctrlKey && e.key === "Enter") submitGraph();
+    });
+  });
+</script>
+</body>
+</html>
